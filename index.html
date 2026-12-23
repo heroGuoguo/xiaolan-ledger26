@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f1f6fe">
+  <meta name="description" content="小蓝账本：一款蓝白简约、纯前端实现的移动端记账应用，数据仅保存在本机浏览器中。">
+  <title>小蓝账本 · 移动记账</title>
+  <!-- 内联 SVG 网站图标：无需额外文件，也不会触发 favicon.ico 的 404 请求 -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232563eb'/%3E%3Cpath d='M20 20l12 13 12-13M32 33v16M22 38h20M22 44h20' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+  <!-- 页面样式：移动端优先，最大宽度 480px 居中 -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- ECharts 使用 CDN 引入；如果此 CDN 暂时不可用，app.js 会自动尝试备用 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+  <!-- 页面交互逻辑，defer 保证在 DOM 解析完成后再执行 -->
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== 顶部品牌栏 ==================== -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M5.5 4.5h13A1.5 1.5 0 0 1 20 6v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18V6a1.5 1.5 0 0 1 1.5-1.5Z" fill="rgba(255,255,255,.16)" stroke="currentColor" stroke-width="1.7"/>
+            <path d="m8.3 8 3.7 4 3.7-4M12 12v4.7M8.5 13.5h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <p class="brand-name">小蓝账本</p>
+          <p class="brand-tagline">把日子，记得明明白白</p>
+        </div>
+      </div>
+      <div class="header-date">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/>
+          <path d="M8 3.5v4M16 3.5v4M4 10h16"/>
+        </svg>
+        <time id="headerDate"></time>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- ==================== 记账页 ==================== -->
+      <section class="page is-active" id="page-add" data-page="add" aria-labelledby="nav-add">
+        <div class="page-heading">
+          <div>
+            <p class="page-eyebrow"><span aria-hidden="true"></span>日常记账</p>
+            <h1 id="addTitle">记一笔</h1>
+            <p class="page-desc">把今天的花销与收获，轻轻记下来。</p>
+          </div>
+        </div>
+
+        <form class="record-card" id="billForm" data-type="expense" novalidate autocomplete="off">
+          <!-- ==================== AI 智能记账 ==================== -->
+          <div class="ai-entry" id="aiEntry" role="group" aria-labelledby="aiEntryTitle">
+            <div class="ai-entry-head">
+              <span class="ai-entry-title" id="aiEntryTitle">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3.5c.5 4.7 2.8 7 7.5 7.5-4.7.5-7 2.8-7.5 7.5-.5-4.7-2.8-7-7.5-7.5 4.7-.5 7-2.8 7.5-7.5Z"/>
+                  <path d="M19 16.5v3M17.5 18h3"/>
+                </svg>
+                AI 智能记账
+              </span>
+              <span class="ai-entry-tip">用一句话，自动填好</span>
+            </div>
+            <div class="ai-input-row">
+              <input class="ai-input" id="aiInput" type="text" maxlength="120" placeholder="一句话快速记账，例如：今天午饭花了15元" autocomplete="off" enterkeyhint="send" aria-label="一句话快速记账" aria-describedby="aiStatus">
+              <button class="ai-recognize-btn" id="aiRecognizeBtn" type="button" aria-busy="false">
+                <span class="ai-btn-spinner" aria-hidden="true"></span>
+                <span id="aiRecognizeLabel">识别</span>
+              </button>
+            </div>
+            <p class="ai-status" id="aiStatus" role="status" aria-live="polite" hidden></p>
+          </div>
+
+          <!-- 收支类型切换 -->
+          <div class="type-switch" id="typeSwitch" role="group" aria-label="选择收支类型">
+            <button class="type-btn is-active" type="button" data-type="expense" aria-pressed="true" aria-controls="entryFields">
+              <span class="type-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12"/></svg>
+              </span>
+              <span class="type-copy">
+                <strong>支出</strong>
+                <small>记录花销</small>
+              </span>
+            </button>
+            <button class="type-btn" type="button" data-type="income" aria-pressed="false" aria-controls="entryFields">
+              <span class="type-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>
+              </span>
+              <span class="type-copy">
+                <strong>收入</strong>
+                <small>记录进账</small>
+              </span>
+            </button>
+          </div>
+
+          <div id="entryFields">
+            <!-- 分类选择：按钮由 app.js 根据收支类型动态生成 -->
+            <div class="form-group">
+              <div class="field-heading">
+                <span class="field-label" id="categoryLabel">选择分类</span>
+                <span class="field-tip">点一下就好</span>
+              </div>
+              <div class="category-grid" id="categoryGrid" data-type="expense" role="radiogroup" aria-labelledby="categoryLabel"></div>
+            </div>
+
+            <!-- 金额输入 -->
+            <div class="form-group amount-group">
+              <div class="field-heading">
+                <label class="field-label" for="amountInput">金额</label>
+                <span class="field-tip">最多两位小数</span>
+              </div>
+              <div class="amount-box" id="amountBox">
+                <span class="amount-symbol" aria-hidden="true">¥</span>
+                <input class="amount-input num" id="amountInput" name="amount" type="text" inputmode="decimal" placeholder="0.00" maxlength="12" aria-describedby="amountError">
+                <span class="amount-unit" aria-hidden="true">CNY</span>
+              </div>
+              <p class="field-error" id="amountError" role="alert" hidden></p>
+            </div>
+
+            <!-- 日期与备注 -->
+            <div class="extra-fields">
+              <!-- 原生日期选择器：点击整行即可弹出系统日历 -->
+              <div class="extra-row date-row" id="dateRow">
+                <label class="extra-label" for="dateInput">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/>
+                    <path d="M8 3.5v4M16 3.5v4M4 10h16"/>
+                  </svg>
+                  日期
+                </label>
+                <input class="extra-input date-input num" id="dateInput" name="date" type="date" required>
+              </div>
+              <div class="extra-row">
+                <label class="extra-label" for="noteInput">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 7h14M5 12h10M5 17h7"/>
+                  </svg>
+                  备注
+                </label>
+                <input class="extra-input" id="noteInput" name="note" type="text" maxlength="30" placeholder="添加备注（选填）" aria-describedby="noteCount">
+                <span class="note-count num" id="noteCount" aria-hidden="true">0/30</span>
+              </div>
+            </div>
+
+            <!-- 保存按钮 -->
+            <button class="save-btn" id="saveBtn" type="submit">
+              <span class="save-btn-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 12.5 4.2 4.2L18.5 7.8"/></svg>
+              </span>
+              <span id="saveLabel">保存这笔支出</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== 账单页 ==================== -->
+      <section class="page" id="page-bills" data-page="bills" aria-labelledby="nav-bills" hidden>
+        <div class="page-heading page-heading--bills">
+          <div>
+            <p class="page-eyebrow"><span aria-hidden="true"></span>收支明细</p>
+            <h1 id="billsTitle">账单</h1>
+            <p class="page-desc">每一笔往来，都有迹可循。</p>
+          </div>
+
+          <!-- 账单日期筛选：点击“日期”弹出原生日期选择器；筛选状态只保存在本次页面内存中 -->
+          <div class="bill-date-filter" id="billDateFilter" role="group" aria-label="按日期筛选账单">
+            <button class="bill-filter-all is-active" id="billDateFilterAll" type="button" aria-pressed="true">全部</button>
+            <button class="bill-filter-pick" id="billDateFilterButton" type="button" aria-label="选择要筛选的日期" title="点击选择日期">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/>
+                <path d="M8 3.5v4M16 3.5v4M4 10h16"/>
+              </svg>
+              <span id="billDateFilterLabel">日期</span>
+            </button>
+            <!-- 外观由上面的按钮呈现；这个原生 date 输入框负责弹出系统日历 -->
+            <input class="bill-filter-input" id="billDateFilterInput" type="date" tabindex="-1" aria-label="筛选账单日期">
+          </div>
+        </div>
+
+        <!-- 本月收支概览卡片 -->
+        <section class="month-summary" aria-label="本月收支概览">
+          <div class="summary-head">
+            <span class="summary-label">本月结余</span>
+            <span class="summary-month" id="billsMonthLabel"></span>
+          </div>
+          <p class="summary-balance num" id="billsBalance">¥0.00</p>
+          <p class="summary-hint" id="billsBalanceHint">这个月还没有收支记录</p>
+          <div class="summary-grid">
+            <div class="summary-stat">
+              <span class="summary-stat-label"><i class="legend-dot legend-dot--income" aria-hidden="true"></i>本月总收入</span>
+              <strong class="num" id="billsIncome">¥0.00</strong>
+            </div>
+            <span class="summary-divider" aria-hidden="true"></span>
+            <div class="summary-stat">
+              <span class="summary-stat-label"><i class="legend-dot legend-dot--expense" aria-hidden="true"></i>本月总支出</span>
+              <strong class="num" id="billsExpense">¥0.00</strong>
+            </div>
+          </div>
+        </section>
+
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <h2 id="billListTitle">全部账单</h2>
+            <span class="bill-count" id="billCount" aria-live="polite">0 笔</span>
+          </div>
+          <span class="sort-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M5 8l3-3 3 3M16 19V5M13 16l3 3 3-3"/></svg>
+            按日期从新到旧
+          </span>
+        </div>
+
+        <!-- 账单分组由 app.js 渲染到这里 -->
+        <div class="bill-list" id="billList"></div>
+
+        <!-- 空状态 -->
+        <div class="empty-state" id="billEmpty" hidden>
+          <svg class="empty-illustration" viewBox="0 0 240 150" fill="none" role="img" aria-label="一本等待记账的账本插画">
+            <ellipse cx="120" cy="134" rx="78" ry="9" fill="#E5EFFD"/>
+            <rect x="68" y="22" width="104" height="104" rx="18" fill="#FFFFFF" stroke="#C7DBF9" stroke-width="2"/>
+            <rect x="86" y="42" width="42" height="8" rx="4" fill="#C8DCFA"/>
+            <rect x="86" y="60" width="68" height="6" rx="3" fill="#E7F0FD"/>
+            <rect x="86" y="74" width="56" height="6" rx="3" fill="#E7F0FD"/>
+            <rect x="86" y="88" width="40" height="6" rx="3" fill="#E7F0FD"/>
+            <circle cx="165" cy="99" r="22" fill="#2563EB"/>
+            <path d="M165 89v20M155 99h20" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M53 54c0-5 4-9 9-9M188 43c5 0 9 4 9 9" stroke="#9BC4FA" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="51" cy="88" r="4" fill="#CFE2FC"/>
+            <circle cx="195" cy="70" r="3" fill="#CFE2FC"/>
+          </svg>
+          <h2 id="billEmptyTitle">还没有账单</h2>
+          <p id="billEmptyText">记下第一笔收支，<br>让每一分钱都有迹可循。</p>
+          <button class="empty-action" id="emptyAddBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            去记一笔
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 统计页 ==================== -->
+      <section class="page" id="page-stats" data-page="stats" aria-labelledby="nav-stats" hidden>
+        <div class="page-heading">
+          <div>
+            <p class="page-eyebrow"><span aria-hidden="true"></span>数据一览</p>
+            <h1 id="statsTitle">统计</h1>
+            <p class="page-desc">从数字里，看见生活的轨迹。</p>
+          </div>
+          <span class="month-pill" id="statsMonthLabel"></span>
+        </div>
+
+        <!-- 三张本月数字卡片 -->
+        <div class="stats-cards">
+          <article class="stat-card stat-card--income" aria-label="本月总收入">
+            <div class="stat-card-head">
+              <span class="stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              </span>
+              <span class="stat-label">本月总收入</span>
+            </div>
+            <p class="stat-value num" id="statsIncome">¥0.00</p>
+          </article>
+
+          <article class="stat-card stat-card--expense" aria-label="本月总支出">
+            <div class="stat-card-head">
+              <span class="stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/></svg>
+              </span>
+              <span class="stat-label">本月总支出</span>
+            </div>
+            <p class="stat-value num" id="statsExpense">¥0.00</p>
+          </article>
+
+          <article class="stat-card stat-card--balance" aria-label="本月结余">
+            <div class="stat-card-head">
+              <span class="stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z"/>
+                  <path d="M15 11h5v4h-5a2 2 0 0 1 0-4Z"/>
+                  <path d="M7 9h5"/>
+                </svg>
+              </span>
+              <span class="stat-label">本月结余</span>
+              <span class="balance-badge" id="statsBalanceBadge">暂无记录</span>
+            </div>
+            <p class="stat-value num" id="statsBalance">¥0.00</p>
+            <p class="stat-caption">本月总收入 − 本月总支出</p>
+          </article>
+        </div>
+
+        <!-- 支出分类占比：ECharts 环形饼图 -->
+        <article class="chart-card" aria-labelledby="expenseChartTitle">
+          <div class="chart-card-head">
+            <div>
+              <h2 id="expenseChartTitle">支出分类占比</h2>
+              <p>看看这个月的钱都花在了哪里</p>
+            </div>
+            <span class="chart-tag">本月</span>
+          </div>
+
+          <div class="donut-area">
+            <div class="chart chart--donut" id="expenseChart" role="img" aria-label="本月支出分类占比饼图"></div>
+            <div class="donut-center" id="donutCenter" aria-hidden="true" hidden>
+              <span>本月支出</span>
+              <strong class="num" id="donutTotal">¥0.00</strong>
+            </div>
+
+            <!-- 无支出时的空状态：覆盖在图表区域上方 -->
+            <div class="chart-overlay chart-empty" id="expenseEmpty" hidden>
+              <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <circle cx="32" cy="32" r="22" stroke="#E5EFFC" stroke-width="9"/>
+                <path d="M32 10a22 22 0 0 1 19 33" stroke="#C4DAF9" stroke-width="9" stroke-linecap="round"/>
+                <path d="M32 24v16M24 32h16" stroke="#72A6F2" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+              <p>本月还没有支出</p>
+              <span>记下一笔支出，这里就会出现分类占比。</span>
+            </div>
+
+            <!-- 图表脚本加载中 / 加载失败时的提示 -->
+            <p class="chart-overlay chart-status" id="expenseStatus" role="status">图表加载中…</p>
+          </div>
+
+          <!-- 自定义图例：比图表内标签更适合小屏幕阅读 -->
+          <ul class="chart-legend" id="expenseLegend" aria-label="支出分类明细" hidden></ul>
+        </article>
+
+        <!-- 近 6 个月收支趋势：ECharts 折线图 -->
+        <article class="chart-card" aria-labelledby="trendChartTitle">
+          <div class="chart-card-head">
+            <div>
+              <h2 id="trendChartTitle">近 6 个月收支趋势</h2>
+              <p id="trendPeriod">最近六个月的收入与支出变化</p>
+            </div>
+            <span class="chart-tag chart-tag--soft">趋势</span>
+          </div>
+
+          <div class="trend-area">
+            <div class="chart chart--trend" id="trendChart" role="img" aria-label="近六个月收支趋势折线图"></div>
+
+            <div class="chart-overlay chart-empty" id="trendEmpty" hidden>
+              <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <path d="M9 45h46" stroke="#D8E7FB" stroke-width="3" stroke-linecap="round"/>
+                <path d="M11 38 23 28l9 6 19-16" stroke="#9FC3F6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="11" cy="38" r="3" fill="#7AAEF4"/>
+                <circle cx="23" cy="28" r="3" fill="#7AAEF4"/>
+                <circle cx="32" cy="34" r="3" fill="#7AAEF4"/>
+                <circle cx="51" cy="18" r="4" fill="#2563EB"/>
+              </svg>
+              <p>还没有趋势数据</p>
+              <span>记录收支后，这里会画出近 6 个月的变化。</span>
+            </div>
+
+            <p class="chart-overlay chart-status" id="trendStatus" role="status">图表加载中…</p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 隐私提示：呼应数据仅保存在 localStorage 的设计 -->
+      <p class="privacy-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="10" rx="2.5"/>
+          <path d="M8 10V8a4 4 0 0 1 8 0v2"/>
+        </svg>
+        所有数据仅保存在本机浏览器中
+      </p>
+    </main>
+
+    <!-- ==================== 底部固定导航 ==================== -->
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-btn is-active" id="nav-add" type="button" data-tab="add" aria-current="page" aria-controls="page-add">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3.8h12A1.7 1.7 0 0 1 19.7 5.5V20l-2.2-1.4L15.3 20l-2.2-1.4L10.9 20l-2.2-1.4L6.5 20l-2.2-1.4V5.5A1.7 1.7 0 0 1 6 3.8Z"/>
+            <path d="M9 9.3h6M12 6.8v6.8M9.5 11.8h5"/>
+          </svg>
+        </span>
+        <span class="nav-label">记账</span>
+      </button>
+
+      <button class="nav-btn" id="nav-bills" type="button" data-tab="bills" aria-controls="page-bills">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="3.5" width="14" height="17" rx="2.6"/>
+            <path d="M8.5 8.2h7M8.5 12h7M8.5 15.8h4"/>
+          </svg>
+        </span>
+        <span class="nav-label">账单</span>
+      </button>
+
+      <button class="nav-btn" id="nav-stats" type="button" data-tab="stats" aria-controls="page-stats">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 19.5h15"/>
+            <path d="M7.5 16v-4.2M12 16V8M16.5 16V9.5"/>
+          </svg>
+        </span>
+        <span class="nav-label">统计</span>
+      </button>
+    </nav>
+
+    <!-- ==================== 全局轻提示（保存成功、删除撤销等） ==================== -->
+    <div class="toast" id="toast" data-tone="success" role="status" aria-live="polite" aria-atomic="true">
+      <span class="toast-icon" id="toastIcon" aria-hidden="true"></span>
+      <span class="toast-text" id="toastMessage"></span>
+      <button class="toast-action" id="toastAction" type="button" hidden>撤销</button>
+    </div>
+  </div>
+
+  <!-- 未开启 JavaScript 时给出明确提示 -->
+  <noscript>
+    <p class="noscript-tip">本应用需要开启 JavaScript 才能记账，请在浏览器设置中开启后刷新页面。</p>
+  </noscript>
+</body>
+</html>
