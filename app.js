@@ -22,7 +22,7 @@
   // 2. 将你的 API Key 填在下面一对单引号之间（通常以 sk- 开头）
   // 3. 留空时点击“识别”会提示先完成配置，不影响原有手动记账功能
   // 注意：纯前端作业的 Key 会出现在浏览器请求中，请勿把填写了 Key 的代码上传到公开仓库。
-  const DEEPSEEK_API_KEY = 'sk-3e99254abf6d4f11a1f1af696b9b5ac2';
+  const DEEPSEEK_API_KEY = 'sk-s';
   // DeepSeek 官方聊天接口（OpenAI 兼容格式）与模型名
   const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
   const DEEPSEEK_MODEL = 'deepseek-flash';
